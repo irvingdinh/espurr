@@ -1,7 +1,12 @@
-.PHONY: check dev kill
+.PHONY: build check dev kill
+
+build:
+	cd ui && bun run build
+	cd api && pnpm run build
+	cp -r ui/dist api/dist/public
 
 check:
-	cd api && npm run format && npm run lint && npm run build
+	cd api && pnpm run format && pnpm run lint && pnpm run build
 	cd ui && bun run lint && bun run build
 
 dev:
