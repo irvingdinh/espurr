@@ -42,10 +42,23 @@ Espurr is a web-based, mobile-friendly chat interface for AI CLI tools. It auto-
 
 ## Architecture
 
-- **API**: NestJS 11 on Express, TypeScript (ES2023 target, nodenext modules). Decorator-based modules/controllers/services with dependency injection. Manages CLI child processes and communicates with the UI over WebSocket. Port 16770.
-- **UI**: React 19 + Vite 7, TypeScript (strict mode). Chat-style interface. Component library uses shadcn/ui (new-york style) with Radix UI primitives, Tailwind CSS v4, and CVA for variants. Path alias `@` maps to `./src`.
-- **Proxy**: Vite dev server proxies `/api` requests to the API backend at localhost:16770.
-- **Distribution**: Single npm package that bundles built UI assets and serves them from the API.
+### General
+
+- Vite dev server proxies `/api` requests to the API backend at localhost:16770.
+- Single npm package that bundles built UI assets and serves them from the API.
+
+### API (`/api`)
+
+- NestJS 11 on Express, TypeScript (ES2023 target, nodenext modules).
+- Decorator-based modules/controllers/services with dependency injection.
+- Manages CLI child processes and communicates with the UI over WebSocket. Port 16770.
+
+### UI (`/ui`)
+
+- React 19 + Vite 7, TypeScript (strict mode). Chat-style interface.
+- Component library uses shadcn/ui (new-york style) with Radix UI primitives, Tailwind CSS v4, and CVA for variants.
+- Path alias `@` maps to `./src`.
+- AI chat components use the [ai-elements](https://www.npmjs.com/package/ai-elements) registry — use the `.claude/skills/ai-elements/SKILL.md` skill. To add a new element: `bunx --bun shadcn@latest add @ai-elements/<component-name>`.
 
 ## Code Style
 

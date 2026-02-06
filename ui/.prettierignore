@@ -24,4 +24,5 @@ dist-ssr
 *.sw?
 
 # shadcn/ui
+src/components/ai-elements
 src/components/ui

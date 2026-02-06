@@ -8,7 +8,7 @@ import tseslint from "typescript-eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
 
 export default defineConfig([
-  globalIgnores(["dist", "src/components/ui"]),
+  globalIgnores(["dist", "src/components/ai-elements", "src/components/ui"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
