@@ -60,6 +60,10 @@ Espurr is a web-based, mobile-friendly chat interface for AI CLI tools. It auto-
 - Path alias `@` maps to `./src`.
 - AI chat components use the [ai-elements](https://www.npmjs.com/package/ai-elements) registry — use the `.claude/skills/ai-elements/SKILL.md` skill. To add a new element: `bunx --bun shadcn@latest add @ai-elements/<component-name>`.
 
+## Testing
+
+- Manual test plan (curl commands for each API step): `MANUAL_TEST.md`
+
 ## Code Style
 
 - Both projects use ESLint 9 flat config with `eslint-plugin-simple-import-sort` (import ordering enforced as errors).

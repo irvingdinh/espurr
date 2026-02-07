@@ -110,11 +110,17 @@ describe('Chat Services — Integration', () => {
         const historyPath = directoryService.sessionHistoryPath(session.id);
         const historyContent = readFileSync(historyPath, 'utf-8').trim();
         const historyLines = historyContent.split('\n').filter((l) => l.trim());
-        expect(historyLines.length).toBeGreaterThan(0);
+        expect(historyLines.length).toBeGreaterThan(1);
 
-        const firstEvent = JSON.parse(historyLines[0]);
-        expect(firstEvent.type).toBe(config.initEventType);
-        expect(firstEvent[config.initIdField]).toBe(afterTurn1.cliId);
+        // First line is the user message
+        const userEvent = JSON.parse(historyLines[0]);
+        expect(userEvent.type).toBe('user');
+        expect(userEvent.message).toBe(firstMessage);
+
+        // Second line is the CLI init event
+        const initEvent = JSON.parse(historyLines[1]);
+        expect(initEvent.type).toBe(config.initEventType);
+        expect(initEvent[config.initIdField]).toBe(afterTurn1.cliId);
 
         const lastEvent = JSON.parse(historyLines[historyLines.length - 1]);
         expect(lastEvent.type).toBe(config.lastEventType);

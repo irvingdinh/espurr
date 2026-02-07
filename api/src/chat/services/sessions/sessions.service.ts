@@ -1,6 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { nanoid } from 'nanoid';
 
+import { SessionEvents } from '../../events/constants';
+import { SessionStdinEvent } from '../../events/payloads';
 import type { CliType } from '../../types/cli.type';
 import type { Session, SessionEntry } from '../../types/session.type';
 import { SessionStatus } from '../../types/session.type';
@@ -18,6 +25,7 @@ export class SessionsService {
   constructor(
     private readonly sessionService: SessionService,
     private readonly cliRegistryService: CliRegistryService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   /**
@@ -28,7 +36,7 @@ export class SessionsService {
     const id = nanoid();
     const cli = this.cliRegistryService.getByType(cliType);
     if (!cli) {
-      throw new Error(`Unsupported CLI type: ${cliType}`);
+      throw new BadRequestException(`Unsupported CLI type: ${cliType}`);
     }
 
     const entry: SessionEntry = {
@@ -56,11 +64,22 @@ export class SessionsService {
   async sendMessage(id: string, message: string): Promise<void> {
     const entry = this.sessions.get(id);
     if (!entry) {
-      throw new Error(`Session not found: ${id}`);
+      throw new NotFoundException(`Session not found: ${id}`);
+    }
+
+    if (entry.status === SessionStatus.Running) {
+      throw new BadRequestException(
+        'Session is busy — wait for the current turn to finish',
+      );
     }
 
     const cli = this.cliRegistryService.getByType(entry.cliType)!;
     entry.status = SessionStatus.Running;
+
+    this.eventEmitter.emit(
+      SessionEvents.STDIN,
+      new SessionStdinEvent(id, message),
+    );
 
     if (!entry.cliId) {
       entry.firstMessage = message;
@@ -77,7 +96,7 @@ export class SessionsService {
   async stopSession(id: string): Promise<void> {
     const entry = this.sessions.get(id);
     if (!entry) {
-      throw new Error(`Session not found: ${id}`);
+      throw new NotFoundException(`Session not found: ${id}`);
     }
     await this.sessionService.stop(entry);
   }

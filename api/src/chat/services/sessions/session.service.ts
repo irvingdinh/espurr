@@ -5,7 +5,10 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { DirectoryService } from '../../../core/services';
 import { SessionEvents } from '../../events/constants';
-import { SessionOutputEvent, SessionStatusEvent } from '../../events/payloads';
+import {
+  SessionStatusUpdatedEvent,
+  SessionStdoutEvent,
+} from '../../events/payloads';
 import type { CliProcess } from '../../types/cli.type';
 import type { Session, SessionEntry } from '../../types/session.type';
 import { SessionStatus } from '../../types/session.type';
@@ -96,8 +99,8 @@ export class SessionService {
     entry.process = null;
     this.writeSessionMeta(entry);
     this.eventEmitter.emit(
-      SessionEvents.STATUS,
-      new SessionStatusEvent(entry.id, SessionStatus.Completed),
+      SessionEvents.STATUS_UPDATED,
+      new SessionStatusUpdatedEvent(entry.id, SessionStatus.Completed),
     );
   }
 
@@ -149,12 +152,12 @@ export class SessionService {
     });
   }
 
-  /** Emit each stdout line as a session.output event. */
+  /** Emit each stdout line as a session.stdout event. */
   private emitOutput(sessionId: string, proc: CliProcess): void {
     readLines(proc.child, (line) => {
       this.eventEmitter.emit(
-        SessionEvents.OUTPUT,
-        new SessionOutputEvent(sessionId, line),
+        SessionEvents.STDOUT,
+        new SessionStdoutEvent(sessionId, line),
       );
     });
   }
@@ -192,8 +195,12 @@ export class SessionService {
       entry.process = null;
       this.writeSessionMeta(entry);
       this.eventEmitter.emit(
-        SessionEvents.STATUS,
-        new SessionStatusEvent(entry.id, entry.status, code ?? undefined),
+        SessionEvents.STATUS_UPDATED,
+        new SessionStatusUpdatedEvent(
+          entry.id,
+          entry.status,
+          code ?? undefined,
+        ),
       );
     });
   }

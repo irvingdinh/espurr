@@ -5,14 +5,23 @@ import { OnEvent } from '@nestjs/event-emitter';
 
 import { DirectoryService } from '../../core/services';
 import { SessionEvents } from '../events/constants';
-import { SessionOutputEvent } from '../events/payloads';
+import { SessionStdinEvent, SessionStdoutEvent } from '../events/payloads';
 
 @Injectable()
 export class HistoryProcessor {
   constructor(private readonly directoryService: DirectoryService) {}
 
-  @OnEvent(SessionEvents.OUTPUT)
-  handleOutput(event: SessionOutputEvent): void {
+  @OnEvent(SessionEvents.STDIN)
+  handleStdin(event: SessionStdinEvent): void {
+    const historyPath = this.directoryService.sessionHistoryPath(
+      event.sessionId,
+    );
+    const line = JSON.stringify({ type: 'user', message: event.message });
+    appendFileSync(historyPath, line + '\n');
+  }
+
+  @OnEvent(SessionEvents.STDOUT)
+  handleStdout(event: SessionStdoutEvent): void {
     const historyPath = this.directoryService.sessionHistoryPath(
       event.sessionId,
     );

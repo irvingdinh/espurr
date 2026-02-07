@@ -1,4 +1,5 @@
 export const SessionEvents = {
-  OUTPUT: 'session.output',
-  STATUS: 'session.status',
+  STDIN: 'session.stdin',
+  STDOUT: 'session.stdout',
+  STATUS_UPDATED: 'session.status_updated',
 } as const;
