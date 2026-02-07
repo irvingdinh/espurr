@@ -1,8 +1,11 @@
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 
 import { Injectable, Logger } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { DirectoryService } from '../../../core/services';
+import { SessionEvents } from '../../events/constants';
+import { SessionOutputEvent, SessionStatusEvent } from '../../events/payloads';
 import type { CliProcess } from '../../types/cli.type';
 import type { Session, SessionEntry } from '../../types/session.type';
 import { SessionStatus } from '../../types/session.type';
@@ -17,7 +20,10 @@ import type { CliService } from '../clis/cli.service';
 export class SessionService {
   private readonly logger = new Logger(SessionService.name);
 
-  constructor(private readonly directoryService: DirectoryService) {}
+  constructor(
+    private readonly directoryService: DirectoryService,
+    private readonly eventEmitter: EventEmitter2,
+  ) {}
 
   /**
    * Spawn the first CLI process for a session. Attaches stderr logging,
@@ -37,7 +43,7 @@ export class SessionService {
     entry.process = proc;
 
     this.pipeStderr(entry.id, proc);
-    this.teeHistory(entry.id, proc);
+    this.emitOutput(entry.id, proc);
 
     entry.cliId = await this.awaitCliId(cli, proc);
 
@@ -70,7 +76,7 @@ export class SessionService {
     entry.status = SessionStatus.Running;
 
     this.pipeStderr(entry.id, proc);
-    this.teeHistory(entry.id, proc);
+    this.emitOutput(entry.id, proc);
     this.watchExit(entry);
 
     return proc;
@@ -89,6 +95,10 @@ export class SessionService {
     entry.status = SessionStatus.Completed;
     entry.process = null;
     this.writeSessionMeta(entry);
+    this.eventEmitter.emit(
+      SessionEvents.STATUS,
+      new SessionStatusEvent(entry.id, SessionStatus.Completed),
+    );
   }
 
   /** Strip the internal process ref and return a plain Session. */
@@ -139,11 +149,13 @@ export class SessionService {
     });
   }
 
-  /** Tee CLI stdout to history.jsonl. Absorbed from SessionHistoryService. */
-  private teeHistory(sessionId: string, proc: CliProcess): void {
-    const historyPath = this.directoryService.sessionHistoryPath(sessionId);
+  /** Emit each stdout line as a session.output event. */
+  private emitOutput(sessionId: string, proc: CliProcess): void {
     readLines(proc.child, (line) => {
-      appendFileSync(historyPath, line + '\n');
+      this.eventEmitter.emit(
+        SessionEvents.OUTPUT,
+        new SessionOutputEvent(sessionId, line),
+      );
     });
   }
 
@@ -179,6 +191,10 @@ export class SessionService {
         code === 0 || code === null ? SessionStatus.Idle : SessionStatus.Error;
       entry.process = null;
       this.writeSessionMeta(entry);
+      this.eventEmitter.emit(
+        SessionEvents.STATUS,
+        new SessionStatusEvent(entry.id, entry.status, code ?? undefined),
+      );
     });
   }
 }
