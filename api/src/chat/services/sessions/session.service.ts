@@ -160,7 +160,7 @@ export class SessionService {
   }
 
   /** Write session metadata to session.json. */
-  private writeSessionMeta(entry: SessionEntry): void {
+  writeSessionMeta(entry: SessionEntry): void {
     const metaPath = this.directoryService.sessionMetaPath(entry.id);
     const meta = this.toSession(entry);
     writeFileSync(metaPath, JSON.stringify(meta, null, 2) + '\n');

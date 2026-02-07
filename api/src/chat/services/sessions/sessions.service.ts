@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { nanoid } from 'nanoid';
 
-import type { CliProcess, CliType } from '../../types/cli.type';
+import type { CliType } from '../../types/cli.type';
 import type { Session, SessionEntry } from '../../types/session.type';
 import { SessionStatus } from '../../types/session.type';
 import { CliRegistryService } from '../clis/cli-registry.service';
@@ -21,14 +21,10 @@ export class SessionsService {
   ) {}
 
   /**
-   * Create a new session. Spawns the first CLI turn, extracts the
-   * CLI-native session ID, and registers in the in-memory registry.
+   * Create a new session (metadata only). No CLI process is spawned.
+   * Writes session.json and returns the session with status idle.
    */
-  async createSession(
-    cliType: CliType,
-    workingDirectory: string,
-    message: string,
-  ): Promise<Session> {
+  createSession(cliType: CliType, workingDirectory: string): Session {
     const id = nanoid();
     const cli = this.cliRegistryService.getByType(cliType);
     if (!cli) {
@@ -37,36 +33,41 @@ export class SessionsService {
 
     const entry: SessionEntry = {
       id,
-      status: SessionStatus.Running,
+      status: SessionStatus.Idle,
       workingDirectory,
       cliType,
       cliId: null,
-      firstMessage: message,
+      firstMessage: '',
       createdAt: new Date(),
       process: null,
     };
     this.sessions.set(id, entry);
 
-    await this.sessionService.spawn(entry, cli, message);
+    this.sessionService.writeSessionMeta(entry);
 
     return this.sessionService.toSession(entry);
   }
 
   /**
-   * Send a follow-up message to an existing session. Kills any
-   * still-running process, then spawns a new CLI turn with --resume.
+   * Send a message to a session. On first message (no cliId),
+   * spawns a fresh CLI process. On follow-up (has cliId),
+   * respawns with --resume.
    */
-  async sendMessage(id: string, message: string): Promise<CliProcess> {
+  async sendMessage(id: string, message: string): Promise<void> {
     const entry = this.sessions.get(id);
     if (!entry) {
       throw new Error(`Session not found: ${id}`);
     }
-    if (!entry.cliId) {
-      throw new Error(`Session ${id} has no CLI ID yet`);
-    }
 
     const cli = this.cliRegistryService.getByType(entry.cliType)!;
-    return this.sessionService.sendMessage(entry, cli, message);
+    entry.status = SessionStatus.Running;
+
+    if (!entry.cliId) {
+      entry.firstMessage = message;
+      await this.sessionService.spawn(entry, cli, message);
+    } else {
+      await this.sessionService.sendMessage(entry, cli, message);
+    }
   }
 
   /**

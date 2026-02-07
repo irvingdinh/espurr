@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 import { NestApplication } from '@nestjs/core';
 
@@ -6,7 +6,6 @@ import type { CliType } from '../../../src/chat';
 import { SessionsService } from '../../../src/chat/services/sessions/sessions.service';
 import { DirectoryService } from '../../../src/core/services';
 import {
-  collectOutput,
   createTestApp,
   destroyTestApp,
   isCliAvailable,
@@ -75,27 +74,39 @@ describe('Chat Services — Integration', () => {
     it.concurrent(
       'full chat flow',
       async () => {
-        // Step 1 — Create session
-        const session = await manager.createSession(
-          config.cliType,
-          '/tmp',
-          `Remember this secret code: ${config.secret}. Just acknowledge it briefly.`,
-        );
+        // Step 1 — Create session (metadata only, no spawn)
+        const session = manager.createSession(config.cliType, '/tmp');
 
         expect(session.id).toBeDefined();
         expect(session.cliType).toBe(config.cliType);
         expect(session.workingDirectory).toBe('/tmp');
-        expect(session.firstMessage).toContain(config.secret);
-        expect(session.status).toBe('running');
-        expect(session.cliId).toEqual(expect.any(String));
-        expect(session.cliId!.length).toBeGreaterThan(0);
+        expect(session.firstMessage).toBe('');
+        expect(session.status).toBe('idle');
+        expect(session.cliId).toBeNull();
 
-        // Step 2 — Wait for turn 1 completion
+        // Step 2 — Verify session.json written at creation
+        const metaPath = directoryService.sessionMetaPath(session.id);
+        expect(existsSync(metaPath)).toBe(true);
+        const creationMeta = JSON.parse(readFileSync(metaPath, 'utf-8'));
+        expect(creationMeta.status).toBe('idle');
+        expect(creationMeta.cliId).toBeNull();
+
+        // Step 3 — Send first message (spawns CLI)
+        const firstMessage = `Remember this secret code: ${config.secret}. Just acknowledge it briefly.`;
+        await manager.sendMessage(session.id, firstMessage);
+
+        const afterSpawn = manager.getSession(session.id)!;
+        expect(['running', 'idle']).toContain(afterSpawn.status);
+        expect(afterSpawn.firstMessage).toBe(firstMessage);
+
+        // Step 4 — Wait for turn 1 completion
         await waitForStatus(manager, session.id, ['idle', 'error'], 50_000);
         const afterTurn1 = manager.getSession(session.id)!;
         expect(afterTurn1.status).toBe('idle');
+        expect(afterTurn1.cliId).toEqual(expect.any(String));
+        expect(afterTurn1.cliId!.length).toBeGreaterThan(0);
 
-        // Step 3 — Check history.jsonl
+        // Step 5 — Check history.jsonl
         const historyPath = directoryService.sessionHistoryPath(session.id);
         const historyContent = readFileSync(historyPath, 'utf-8').trim();
         const historyLines = historyContent.split('\n').filter((l) => l.trim());
@@ -103,35 +114,35 @@ describe('Chat Services — Integration', () => {
 
         const firstEvent = JSON.parse(historyLines[0]);
         expect(firstEvent.type).toBe(config.initEventType);
-        expect(firstEvent[config.initIdField]).toBe(session.cliId);
+        expect(firstEvent[config.initIdField]).toBe(afterTurn1.cliId);
 
         const lastEvent = JSON.parse(historyLines[historyLines.length - 1]);
         expect(lastEvent.type).toBe(config.lastEventType);
 
-        // Step 4 — Resume with secret query
-        const proc = await manager.sendMessage(
+        // Step 6 — Resume with secret query (follow-up, uses --resume)
+        await manager.sendMessage(
           session.id,
           'What was the secret code I told you earlier? Reply with just the code.',
         );
 
         const resumed = manager.getSession(session.id)!;
-        expect(resumed.status).toBe('running');
+        expect(['running', 'idle']).toContain(resumed.status);
 
-        const output = await collectOutput(proc, 50_000);
-        expect(output.exitCode).toBe(0);
-        expect(output.lines.length).toBeGreaterThan(0);
+        // Step 7 — Wait for turn 2, verify context preserved
+        await waitForStatus(manager, session.id, ['idle', 'error'], 50_000);
 
-        // Step 5 — Verify context preserved
-        const combined = output.rawLines.join(' ');
+        const historyAfterResume = readFileSync(historyPath, 'utf-8').trim();
+        const allLines = historyAfterResume.split('\n').filter((l) => l.trim());
+        const resumeLines = allLines.slice(historyLines.length);
+        const combined = resumeLines.join(' ');
         expect(combined).toContain(config.secret);
 
-        // Step 6 — Stop session
-        await waitForStatus(manager, session.id, ['idle', 'error'], 10_000);
+        // Step 8 — Stop session
         await manager.stopSession(session.id);
         const stopped = manager.getSession(session.id)!;
         expect(stopped.status).toBe('completed');
 
-        // Step 7 — Verify lookups and persistence
+        // Step 9 — Verify lookups and persistence
         const lookedUp = manager.getSession(session.id)!;
         expect(lookedUp.id).toBe(session.id);
         expect(lookedUp.cliType).toBe(config.cliType);
@@ -140,10 +151,9 @@ describe('Chat Services — Integration', () => {
         const allSessions = manager.listSessions();
         expect(allSessions.find((s) => s.id === session.id)).toBeDefined();
 
-        const metaPath = directoryService.sessionMetaPath(session.id);
-        const meta = JSON.parse(readFileSync(metaPath, 'utf-8'));
-        expect(meta.status).toBe('completed');
-        expect(meta.cliId).toBe(session.cliId);
+        const finalMeta = JSON.parse(readFileSync(metaPath, 'utf-8'));
+        expect(finalMeta.status).toBe('completed');
+        expect(finalMeta.cliId).toBe(afterTurn1.cliId);
       },
       TIMEOUT,
     );
