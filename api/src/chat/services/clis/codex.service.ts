@@ -14,6 +14,13 @@ import { CliService } from './cli.service.js';
  */
 @Injectable()
 export class CodexService extends CliService {
+  extractId(line: Record<string, unknown>): string | null {
+    if (line.type === 'thread.started') {
+      return line.thread_id as string;
+    }
+    return null;
+  }
+
   buildCommand(options: CliSpawnOptions) {
     const args = ['exec'];
 

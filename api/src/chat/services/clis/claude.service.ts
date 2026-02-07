@@ -14,6 +14,13 @@ import { CliService } from './cli.service.js';
  */
 @Injectable()
 export class ClaudeService extends CliService {
+  extractId(line: Record<string, unknown>): string | null {
+    if (line.type === 'system' && line.subtype === 'init') {
+      return line.session_id as string;
+    }
+    return null;
+  }
+
   buildCommand(options: CliSpawnOptions) {
     const args = [
       '--dangerously-skip-permissions',

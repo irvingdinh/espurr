@@ -12,6 +12,8 @@ export abstract class CliService {
     args: string[];
   };
 
+  abstract extractId(firstLine: Record<string, unknown>): string | null;
+
   spawn(options: CliSpawnOptions): CliProcess {
     const { bin, args } = this.buildCommand(options);
 

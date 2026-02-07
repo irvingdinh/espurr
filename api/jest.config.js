@@ -8,6 +8,7 @@ module.exports = {
       transform: {
         '^.+\\.(t|j)s$': 'ts-jest',
       },
+      transformIgnorePatterns: ['node_modules/(?!(.pnpm|nanoid))'],
       moduleNameMapper: {
         '^(\\.\\.?/.*)\\.js$': '$1',
       },
@@ -21,6 +22,7 @@ module.exports = {
       transform: {
         '^.+\\.(t|j)s$': 'ts-jest',
       },
+      transformIgnorePatterns: ['node_modules/(?!(.pnpm|nanoid))'],
       moduleNameMapper: {
         '^(\\.\\.?/.*)\\.js$': '$1',
       },
