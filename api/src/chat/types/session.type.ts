@@ -1,4 +1,4 @@
-import type { CliType } from './cli.type.js';
+import type { CliType } from './cli.type';
 
 export const SessionStatus = {
   Running: 'running',

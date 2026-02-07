@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 
-import type { CliProcess, CliSpawnOptions } from '../../types/cli.type.js';
+import type { CliProcess, CliSpawnOptions } from '../../types/cli.type';
 
 /**
  * Abstract base for CLI services. Each CLI provides its own

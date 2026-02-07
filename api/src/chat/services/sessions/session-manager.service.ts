@@ -1,13 +1,17 @@
+import { writeFileSync } from 'node:fs';
+
 import { Injectable, Logger } from '@nestjs/common';
 import { nanoid } from 'nanoid';
 
-import type { CliProcess, CliType } from '../../types/cli.type.js';
-import type { Session } from '../../types/session.type.js';
-import { SessionStatus } from '../../types/session.type.js';
-import { readLines } from '../../utils/cli.util.js';
-import { ClaudeService } from '../clis/claude.service.js';
-import type { CliService } from '../clis/cli.service.js';
-import { CodexService } from '../clis/codex.service.js';
+import { DirectoryService } from '../../../core/services';
+import type { CliProcess, CliType } from '../../types/cli.type';
+import type { Session } from '../../types/session.type';
+import { SessionStatus } from '../../types/session.type';
+import { readLines } from '../../utils/cli.util';
+import { ClaudeService } from '../clis/claude.service';
+import type { CliService } from '../clis/cli.service';
+import { CodexService } from '../clis/codex.service';
+import { SessionHistoryService } from './session-history.service';
 
 interface SessionEntry extends Session {
   process: CliProcess | null;
@@ -20,6 +24,8 @@ export class SessionManagerService {
   private readonly cliMap: Map<CliType, CliService>;
 
   constructor(
+    private readonly directoryService: DirectoryService,
+    private readonly sessionHistoryService: SessionHistoryService,
     private readonly claudeService: ClaudeService,
     private readonly codexService: CodexService,
   ) {
@@ -32,7 +38,8 @@ export class SessionManagerService {
   /**
    * Create a new session. Spawns the first CLI turn, extracts the
    * CLI-native session ID from the init event, and registers the
-   * session in the in-memory registry.
+   * session in the in-memory registry. Writes session.json and
+   * starts recording stdout to history.jsonl.
    */
   async createSession(
     cliType: CliType,
@@ -61,9 +68,11 @@ export class SessionManagerService {
     entry.process = proc;
 
     this.pipeStderr(id, proc);
+    this.sessionHistoryService.teeProcess(id, proc);
 
     entry.cliId = await this.awaitCliId(cli, proc);
 
+    this.writeSessionMeta(entry);
     this.watchExit(id, proc);
 
     return this.toSession(entry);
@@ -101,6 +110,7 @@ export class SessionManagerService {
     entry.status = SessionStatus.Running;
 
     this.pipeStderr(id, proc);
+    this.sessionHistoryService.teeProcess(id, proc);
     this.watchExit(id, proc);
 
     return proc;
@@ -123,6 +133,7 @@ export class SessionManagerService {
 
     entry.status = SessionStatus.Completed;
     entry.process = null;
+    this.writeSessionMeta(entry);
   }
 
   /** Look up a session by Espurr session ID. Returns null if not found. */
@@ -172,6 +183,13 @@ export class SessionManagerService {
     });
   }
 
+  /** Write session metadata to session.json. */
+  private writeSessionMeta(entry: SessionEntry): void {
+    const metaPath = this.directoryService.sessionMetaPath(entry.id);
+    const meta = this.toSession(entry);
+    writeFileSync(metaPath, JSON.stringify(meta, null, 2) + '\n');
+  }
+
   /** Pipe CLI stderr to the NestJS logger. Not forwarded to clients. */
   private pipeStderr(sessionId: string, proc: CliProcess): void {
     proc.stderr.on('data', (chunk: Buffer) => {
@@ -197,6 +215,7 @@ export class SessionManagerService {
       entry.status =
         code === 0 || code === null ? SessionStatus.Idle : SessionStatus.Error;
       entry.process = null;
+      this.writeSessionMeta(entry);
     });
   }
 

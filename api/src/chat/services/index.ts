@@ -1,4 +1,4 @@
-import { cliServices } from './clis/index.js';
-import { sessionServices } from './sessions/index.js';
+import { cliServices } from './clis/index';
+import { sessionServices } from './sessions/index';
 
 export const services = [...cliServices, ...sessionServices];

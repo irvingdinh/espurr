@@ -1,2 +1,2 @@
-export * from './types/cli.type.js';
-export * from './types/session.type.js';
+export * from './types/cli.type';
+export * from './types/session.type';

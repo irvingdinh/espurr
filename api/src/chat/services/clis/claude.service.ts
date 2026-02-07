@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
-import type { CliSpawnOptions } from '../../types/cli.type.js';
-import { CliService } from './cli.service.js';
+import type { CliSpawnOptions } from '../../types/cli.type';
+import { CliService } from './cli.service';
 
 /**
  * Claude Code CLI service.
