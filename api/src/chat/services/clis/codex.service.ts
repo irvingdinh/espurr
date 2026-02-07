@@ -30,8 +30,6 @@ export class CodexService extends CliService {
     if (options.resume) {
       args.push(
         'resume',
-        '--sandbox',
-        'danger-full-access',
         '--dangerously-bypass-approvals-and-sandbox',
         '--skip-git-repo-check',
         '--json',
