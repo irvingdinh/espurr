@@ -1,5 +1,5 @@
-import { readLines } from '../src/chat/services/clis/cli.service';
-import type { CliProcess } from '../src/chat/services/clis/cli.types';
+import { readLines } from '../src/chat/utils/cli.util';
+import type { CliProcess } from '../src/chat/types/cli.type';
 
 export interface CollectedOutput {
   lines: any[];

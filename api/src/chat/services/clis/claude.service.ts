@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
+import type { CliSpawnOptions } from '../../types/cli.type.js';
 import { CliService } from './cli.service.js';
-import type { CliSpawnOptions } from './cli.types.js';
 
 /**
  * Claude Code CLI service.
@@ -16,14 +16,14 @@ import type { CliSpawnOptions } from './cli.types.js';
 export class ClaudeService extends CliService {
   buildCommand(options: CliSpawnOptions) {
     const args = [
-      '-p',
+      '--dangerously-skip-permissions',
+      '--include-partial-messages',
       '--input-format',
       'stream-json',
       '--output-format',
       'stream-json',
+      '-p',
       '--verbose',
-      '--include-partial-messages',
-      '--dangerously-skip-permissions',
     ];
 
     if (options.resume) {

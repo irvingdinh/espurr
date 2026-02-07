@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
+import type { CliSpawnOptions } from '../../types/cli.type.js';
 import { CliService } from './cli.service.js';
-import type { CliSpawnOptions } from './cli.types.js';
 
 /**
  * Codex CLI service.
@@ -20,18 +20,18 @@ export class CodexService extends CliService {
     if (options.resume) {
       args.push(
         'resume',
-        '--json',
         '--dangerously-bypass-approvals-and-sandbox',
         '--skip-git-repo-check',
+        '--json',
         options.resume,
       );
     } else {
       args.push(
-        '--json',
         '--dangerously-bypass-approvals-and-sandbox',
-        '--skip-git-repo-check',
         '-C',
         options.cwd,
+        '--skip-git-repo-check',
+        '--json',
       );
     }
 
