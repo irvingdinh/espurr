@@ -114,38 +114,53 @@ curl -s -w "\n%{http_code}" http://localhost:16770/api/sessions
 
 ## Step 6: Per-session SSE stream
 
-### 6.1 SSE live output
+> Run these tests for both `claude` and `codex` CLI types.
+
+### 6.1 SSE live output (first message)
 
 ```bash
-# Terminal 1: connect SSE (stays open)
-curl -N http://localhost:16770/api/sessions/<id>/stream
-
-# Terminal 2: send message
-curl -s -X POST http://localhost:16770/api/sessions/<id>/message \
+# 1. Create session
+SESSION_ID=$(curl -s -X POST http://localhost:16770/api/sessions \
   -H 'Content-Type: application/json' \
-  -d '{"message":"what is 2+2?"}'
+  -d '{"cliType":"claude","workingDirectory":"/tmp"}' | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
+
+# 2. Connect SSE in background
+curl -s -N http://localhost:16770/api/sessions/$SESSION_ID/stream > /tmp/sse_out.txt &
+SSE_PID=$!
+sleep 1
+
+# 3. Send message
+curl -s -X POST http://localhost:16770/api/sessions/$SESSION_ID/message \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Respond with only the text: hello world. Nothing else."}'
+
+# 4. Wait for CLI to finish, then inspect
+sleep 15 && cat /tmp/sse_out.txt && kill $SSE_PID
 ```
 
-**Expected (Terminal 1):**
-```
-event: output
-data: {"type":"system","subtype":"init",...}
+**Expected:** SSE output contains in order:
+- `event: session.stdin` with `{"type":"user","message":"..."}`
+- `event: session.stdout` with init event, streaming deltas, result
+- `event: session.status_updated` with `{"status":"idle","exitCode":0}`
 
-event: output
-data: {"type":"assistant","content":[...]}
-
-event: status
-data: {"status":"idle"}
-```
-
-### 6.2 SSE reconnect — history replay
+### 6.2 SSE reconnect — history replay + resume
 
 ```bash
-# Disconnect Terminal 1, then reconnect
-curl -N http://localhost:16770/api/sessions/<id>/stream
+# 1. Reconnect SSE (replays history from 6.1)
+curl -s -N http://localhost:16770/api/sessions/$SESSION_ID/stream > /tmp/sse_out2.txt &
+SSE_PID=$!
+sleep 2
+
+# 2. Send follow-up message (triggers --resume)
+curl -s -X POST http://localhost:16770/api/sessions/$SESSION_ID/message \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Respond with only the text: goodbye world. Nothing else."}'
+
+# 3. Wait, then inspect
+sleep 15 && cat /tmp/sse_out2.txt && kill $SSE_PID
 ```
 
-**Expected:** replays all previous output lines from `history.jsonl`, then waits for live events
+**Expected:** output starts with full history replay from first turn, followed by new live `session.stdin` + `session.stdout` events for the resume turn, ending with `session.status_updated`.
 
 ### 6.3 SSE — unknown session
 
@@ -154,6 +169,10 @@ curl -s -w "\n%{http_code}" http://localhost:16770/api/sessions/nonexistent/stre
 ```
 
 **Expected:** `404`
+
+### 6.4 Repeat 6.1–6.2 with Codex
+
+Repeat tests 6.1 and 6.2 using `"cliType":"codex"` instead of `"claude"`.
 
 ---
 

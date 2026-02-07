@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -159,6 +159,25 @@ export class SessionService {
         SessionEvents.STDOUT,
         new SessionStdoutEvent(sessionId, line),
       );
+    });
+  }
+
+  /**
+   * Read history.jsonl for a session. Returns an array of
+   * `{ event, data }` entries suitable for SSE replay.
+   */
+  readHistory(id: string): { event: string; data: string }[] {
+    const historyPath = this.directoryService.sessionHistoryPath(id);
+    if (!existsSync(historyPath)) return [];
+
+    const content = readFileSync(historyPath, 'utf-8');
+    const lines = content.split('\n').filter((l) => l.length > 0);
+
+    return lines.map((line) => {
+      const event = line.startsWith('{"type":"user"')
+        ? SessionEvents.STDIN
+        : SessionEvents.STDOUT;
+      return { event, data: line };
     });
   }
 
