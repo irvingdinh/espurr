@@ -1,4 +1,4 @@
-import type { CliType } from './cli.type';
+import type { CliProcess, CliType } from './cli.type';
 
 export const SessionStatus = {
   Running: 'running',
@@ -17,4 +17,8 @@ export interface Session {
   cliId: string | null;
   firstMessage: string;
   createdAt: Date;
+}
+
+export interface SessionEntry extends Session {
+  process: CliProcess | null;
 }

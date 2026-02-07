@@ -1,4 +1,4 @@
-import { SessionHistoryService } from './session-history.service';
-import { SessionManagerService } from './session-manager.service';
+import { SessionService } from './session.service';
+import { SessionsService } from './sessions.service';
 
-export const sessionServices = [SessionHistoryService, SessionManagerService];
+export const sessionServices = [SessionService, SessionsService];

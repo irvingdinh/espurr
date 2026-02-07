@@ -1,12 +1,18 @@
 import { spawn } from 'node:child_process';
 
-import type { CliProcess, CliSpawnOptions } from '../../types/cli.type';
+import type {
+  CliProcess,
+  CliSpawnOptions,
+  CliType,
+} from '../../types/cli.type';
 
 /**
  * Abstract base for CLI services. Each CLI provides its own
  * buildCommand() implementation; spawn() is shared.
  */
 export abstract class CliService {
+  abstract readonly type: CliType;
+
   abstract buildCommand(options: CliSpawnOptions): {
     bin: string;
     args: string[];

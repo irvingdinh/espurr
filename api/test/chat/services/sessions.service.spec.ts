@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { NestApplication } from '@nestjs/core';
 
 import type { CliType } from '../../../src/chat';
-import { SessionManagerService } from '../../../src/chat/services/sessions/session-manager.service';
+import { SessionsService } from '../../../src/chat/services/sessions/sessions.service';
 import { DirectoryService } from '../../../src/core/services';
 import {
   collectOutput,
@@ -53,12 +53,12 @@ const TIMEOUT = 60_000;
 
 describe('Chat Services — Integration', () => {
   let app: NestApplication;
-  let manager: SessionManagerService;
+  let manager: SessionsService;
   let directoryService: DirectoryService;
 
   beforeAll(async () => {
     app = await createTestApp();
-    manager = app.get(SessionManagerService);
+    manager = app.get(SessionsService);
     directoryService = app.get(DirectoryService);
   }, TIMEOUT);
 

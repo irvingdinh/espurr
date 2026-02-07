@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import type { CliSpawnOptions } from '../../types/cli.type';
+import { CliType } from '../../types/cli.type';
 import { CliService } from './cli.service';
 
 /**
@@ -14,6 +15,8 @@ import { CliService } from './cli.service';
  */
 @Injectable()
 export class ClaudeService extends CliService {
+  readonly type = CliType.Claude;
+
   extractId(line: Record<string, unknown>): string | null {
     if (line.type === 'system' && line.subtype === 'init') {
       return line.session_id as string;

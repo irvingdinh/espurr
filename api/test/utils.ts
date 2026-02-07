@@ -7,7 +7,7 @@ import { tmpdir } from 'os';
 import { join, posix } from 'path';
 
 import { AppModule } from '../src/app.module';
-import type { SessionManagerService } from '../src/chat/services/sessions/session-manager.service';
+import type { SessionsService } from '../src/chat/services/sessions/sessions.service';
 import type { CliProcess } from '../src/chat/types/cli.type';
 import type { SessionStatus } from '../src/chat/types/session.type';
 import { readLines } from '../src/chat/utils/cli.util';
@@ -121,7 +121,7 @@ export function collectOutput(
  * the `target` statuses. Throws a descriptive error on timeout.
  */
 export async function waitForStatus(
-  manager: SessionManagerService,
+  manager: SessionsService,
   sessionId: string,
   target: SessionStatus | SessionStatus[],
   timeoutMs: number,
