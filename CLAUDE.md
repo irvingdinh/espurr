@@ -2,9 +2,13 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Product Vision
+
+**Read [`specs/VISION.md`](specs/VISION.md) before working on any feature.** Every feature, design decision, line of code, and test case must align with the vision. If it does not, it is a no-go. When in doubt, apply the litmus test at the end of that document.
+
 ## Project Overview
 
-Espurr is a web-based, mobile-friendly chat interface for AI CLI tools. It auto-detects installed CLIs, spawns them as child processes, and streams output to the browser. Supports multiple concurrent sessions. Distributed as a single npm package (`npx espurr@latest`), bundling both API and UI.
+Espurr is a web-based AI CLI orchestrator for software engineers who work across multiple projects simultaneously. It wraps locally-installed AI CLI tools into a single browser tab — good enough for AI supervision, so the IDE stays free for the work that matters. Distributed as a single npm package (`npx espurr@latest`), bundling both API and UI.
 
 ## Implementation Reference
 
