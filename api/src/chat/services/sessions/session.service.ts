@@ -92,6 +92,7 @@ export class SessionService {
     }
 
     entry.status = SessionStatus.Completed;
+    entry.lastActivityAt = new Date();
     entry.process = null;
     this.writeSessionMeta(entry);
     this.sessionEmitter.emitStatusUpdated(entry.id, SessionStatus.Completed);
@@ -107,6 +108,7 @@ export class SessionService {
       cliId: entry.cliId,
       firstMessage: entry.firstMessage,
       createdAt: entry.createdAt,
+      lastActivityAt: entry.lastActivityAt,
     };
   }
 
@@ -201,6 +203,7 @@ export class SessionService {
 
       entry.status =
         code === 0 || code === null ? SessionStatus.Idle : SessionStatus.Error;
+      entry.lastActivityAt = new Date();
       entry.process = null;
       this.writeSessionMeta(entry);
       this.sessionEmitter.emitStatusUpdated(

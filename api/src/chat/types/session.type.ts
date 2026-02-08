@@ -17,6 +17,7 @@ export interface Session {
   cliId: string | null;
   firstMessage: string;
   createdAt: Date;
+  lastActivityAt: Date;
 }
 
 export interface SessionEntry extends Session {

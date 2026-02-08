@@ -9,4 +9,5 @@ export class SessionResponseDto {
   cliId: string | null;
   firstMessage: string;
   createdAt: Date;
+  lastActivityAt: Date;
 }

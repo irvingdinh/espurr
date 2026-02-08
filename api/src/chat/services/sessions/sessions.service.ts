@@ -40,6 +40,7 @@ export class SessionsService {
       throw new BadRequestException(`CLI not available: ${cliType}`);
     }
 
+    const now = new Date();
     const entry: SessionEntry = {
       id,
       status: SessionStatus.Idle,
@@ -47,7 +48,8 @@ export class SessionsService {
       cliType,
       cliId: null,
       firstMessage: '',
-      createdAt: new Date(),
+      createdAt: now,
+      lastActivityAt: now,
       process: null,
     };
     this.sessions.set(id, entry);
@@ -76,6 +78,7 @@ export class SessionsService {
 
     const cli = this.cliRegistryService.getByType(entry.cliType)!;
     entry.status = SessionStatus.Running;
+    entry.lastActivityAt = new Date();
 
     this.sessionEmitter.emitStatusUpdated(id, SessionStatus.Running);
     this.sessionEmitter.emitStdin(id, message);

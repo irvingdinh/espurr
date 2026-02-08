@@ -40,6 +40,9 @@ export class SessionBootstrapService implements OnApplicationBootstrap {
         const session: Session = {
           ...parsed,
           createdAt: new Date(parsed.createdAt),
+          lastActivityAt: parsed.lastActivityAt
+            ? new Date(parsed.lastActivityAt)
+            : new Date(parsed.createdAt),
           status:
             parsed.status === SessionStatus.Running
               ? SessionStatus.Completed

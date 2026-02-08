@@ -96,6 +96,7 @@ describe('Session Controllers — Integration', () => {
         );
         expect(listed).toBeDefined();
         expect(listed!.status).toBe('idle');
+        expect(listed!.lastActivityAt).toBeDefined();
 
         // Step 3 — Connect SSE stream
         const sse = connectSse(withUrl('api', 'sessions', sessionId, 'stream'));
@@ -178,6 +179,7 @@ describe('Session Controllers — Integration', () => {
         );
         expect(finalSession).toBeDefined();
         expect(finalSession!.status).toBe('completed');
+        expect(finalSession!.lastActivityAt).toBeDefined();
 
         sse.close();
       },
@@ -396,6 +398,7 @@ describe('Session Controllers — Integration', () => {
           expect(hydrated).toBeDefined();
           expect(hydrated!.status).toBe('completed');
           expect(hydrated!.cliType).toBe(config.cliType);
+          expect(hydrated!.lastActivityAt).toBeDefined();
 
           // Verify history replays via SSE on the new app
           const sse2 = connectSse(
@@ -571,6 +574,7 @@ describe('Session Controllers — Integration', () => {
             cliId: 'fake-cli-id',
             firstMessage: 'test message',
             createdAt: '2026-01-01T00:00:00.000Z',
+            lastActivityAt: '2026-01-01T00:05:00.000Z',
           }),
         );
 
@@ -589,6 +593,7 @@ describe('Session Controllers — Integration', () => {
           expect(hydrated!.status).toBe('completed');
           expect(hydrated!.cliType).toBe('claude');
           expect(hydrated!.firstMessage).toBe('test message');
+          expect(hydrated!.lastActivityAt).toBeDefined();
         } finally {
           await app2.close();
         }

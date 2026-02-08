@@ -83,6 +83,7 @@ describe('Chat Services — Integration', () => {
         expect(session.firstMessage).toBe('');
         expect(session.status).toBe('idle');
         expect(session.cliId).toBeNull();
+        expect(session.lastActivityAt).toBeInstanceOf(Date);
 
         // Step 2 — Verify session.json written at creation
         const metaPath = directoryService.sessionMetaPath(session.id);
@@ -90,6 +91,7 @@ describe('Chat Services — Integration', () => {
         const creationMeta = JSON.parse(readFileSync(metaPath, 'utf-8'));
         expect(creationMeta.status).toBe('idle');
         expect(creationMeta.cliId).toBeNull();
+        expect(creationMeta.lastActivityAt).toBeDefined();
 
         // Step 3 — Send first message (spawns CLI)
         const firstMessage = `Remember this secret code: ${config.secret}. Just acknowledge it briefly.`;
@@ -160,6 +162,12 @@ describe('Chat Services — Integration', () => {
         const finalMeta = JSON.parse(readFileSync(metaPath, 'utf-8'));
         expect(finalMeta.status).toBe('completed');
         expect(finalMeta.cliId).toBe(afterTurn1.cliId);
+        expect(finalMeta.lastActivityAt).toBeDefined();
+        expect(
+          new Date(finalMeta.lastActivityAt).getTime(),
+        ).toBeGreaterThanOrEqual(
+          new Date(creationMeta.lastActivityAt).getTime(),
+        );
       },
       TIMEOUT,
     );
