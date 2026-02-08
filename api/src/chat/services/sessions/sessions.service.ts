@@ -107,6 +107,20 @@ export class SessionsService {
     return this.sessionService.toSession(entry);
   }
 
+  /**
+   * Hydrate a session from disk into the in-memory registry.
+   * Used at boot time — does not write back to disk.
+   */
+  hydrateSession(session: Session): void {
+    if (this.sessions.has(session.id)) return;
+
+    const entry: SessionEntry = {
+      ...session,
+      process: null,
+    };
+    this.sessions.set(session.id, entry);
+  }
+
   /** Return all sessions in the registry. */
   listSessions(): Session[] {
     return [...this.sessions.values()].map((e) =>
