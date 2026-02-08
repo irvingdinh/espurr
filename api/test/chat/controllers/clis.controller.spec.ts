@@ -3,7 +3,7 @@ import request from 'supertest';
 
 import { CliType } from '../../../src/chat';
 import { CliRegistryService } from '../../../src/chat/services/clis/cli-registry.service';
-import { createTestApp, destroyTestApp } from '../../utils';
+import { createTestApp, destroyTestApp, server } from '../../utils';
 
 describe('CLI Controllers — Integration', () => {
   let app: NestApplication;
@@ -17,7 +17,7 @@ describe('CLI Controllers — Integration', () => {
   });
 
   it('GET /api/clis returns availability + version', async () => {
-    const res = await request(app.getHttpServer()).get('/api/clis').expect(200);
+    const res = await request(server(app)).get('/api/clis').expect(200);
 
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body).toHaveLength(Object.values(CliType).length);
@@ -45,7 +45,7 @@ describe('CLI Controllers — Integration', () => {
       .spyOn(registry, 'isAvailable')
       .mockImplementation((type) => type !== CliType.Codex);
 
-    await request(app.getHttpServer())
+    await request(server(app))
       .post('/api/sessions')
       .send({ cliType: CliType.Codex, workingDirectory: '/tmp' })
       .expect(400)

@@ -32,7 +32,7 @@ export class BrowseService {
     for (const entry of entries) {
       if (filter === BrowseType.Directory && !entry.isDirectory()) continue;
       if (filter === BrowseType.File && !entry.isFile()) continue;
-      results.push(join(resolved, entry.name));
+      results.push(join(resolved, entry.name as string));
     }
 
     results.sort();

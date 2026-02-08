@@ -14,6 +14,7 @@ import {
   destroyTestApp,
   getTestDataDir,
   isCliAvailable,
+  server,
   waitForStatus,
   withUrl,
 } from '../../utils';
@@ -47,7 +48,7 @@ const TIMEOUT = 120_000;
 
 /** Helper to get the port from an app's HTTP server. */
 function appPort(app: NestApplication): number {
-  const addr = app.getHttpServer().address() as { port: number } | null;
+  const addr = server(app).address() as { port: number } | null;
   return addr ? addr.port : 0;
 }
 
@@ -75,7 +76,7 @@ describe('Session Controllers — Integration', () => {
       'full session lifecycle over HTTP + SSE',
       async () => {
         // Step 1 — Create session
-        const createRes = await request(app.getHttpServer())
+        const createRes = await request(server(app))
           .post('/api/sessions')
           .send({
             cliType: config.cliType,
@@ -87,7 +88,7 @@ describe('Session Controllers — Integration', () => {
         expect(sessionId).toBeDefined();
 
         // Step 2 — Verify session appears in list with status idle
-        const listRes = await request(app.getHttpServer())
+        const listRes = await request(server(app))
           .get('/api/sessions')
           .expect(200);
 
@@ -103,7 +104,7 @@ describe('Session Controllers — Integration', () => {
         await sse.connected;
 
         // Step 4 — Send first message
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/message`)
           .send({
             message: `Remember this secret code: ${config.secret}. Just acknowledge it briefly.`,
@@ -135,7 +136,7 @@ describe('Session Controllers — Integration', () => {
         expect(idleEvent).toBeDefined();
 
         // Step 7 — Follow-up message (resume)
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/message`)
           .send({
             message:
@@ -165,12 +166,12 @@ describe('Session Controllers — Integration', () => {
         }, 60_000);
 
         // Step 9 — Stop session
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/stop`)
           .expect(200);
 
         // Step 10 — Verify completed status
-        const finalList = await request(app.getHttpServer())
+        const finalList = await request(server(app))
           .get('/api/sessions')
           .expect(200);
 
@@ -199,7 +200,7 @@ describe('Session Controllers — Integration', () => {
     it(
       'SSE reconnect replays full history',
       async () => {
-        const createRes = await request(app.getHttpServer())
+        const createRes = await request(server(app))
           .post('/api/sessions')
           .send({
             cliType: config.cliType,
@@ -214,7 +215,7 @@ describe('Session Controllers — Integration', () => {
         );
         await sse1.connected;
 
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/message`)
           .send({ message: 'Say exactly: hello world' })
           .expect(202);
@@ -258,7 +259,7 @@ describe('Session Controllers — Integration', () => {
         sse2.close();
 
         // Cleanup
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/stop`)
           .expect(200);
       },
@@ -281,7 +282,7 @@ describe('Session Controllers — Integration', () => {
         const globalSse = connectSse(withUrl('api', 'events'));
         await globalSse.connected;
 
-        const createRes = await request(app.getHttpServer())
+        const createRes = await request(server(app))
           .post('/api/sessions')
           .send({
             cliType: config.cliType,
@@ -291,7 +292,7 @@ describe('Session Controllers — Integration', () => {
 
         const sessionId: string = createRes.body.id;
 
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/message`)
           .send({ message: 'Say exactly: test' })
           .expect(202);
@@ -328,7 +329,7 @@ describe('Session Controllers — Integration', () => {
         globalSse.close();
 
         // Cleanup
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/stop`)
           .expect(200);
       },
@@ -348,7 +349,7 @@ describe('Session Controllers — Integration', () => {
     it(
       'sessions survive app restart and history replays via SSE',
       async () => {
-        const createRes = await request(app.getHttpServer())
+        const createRes = await request(server(app))
           .post('/api/sessions')
           .send({
             cliType: config.cliType,
@@ -361,7 +362,7 @@ describe('Session Controllers — Integration', () => {
         const sse = connectSse(withUrl('api', 'sessions', sessionId, 'stream'));
         await sse.connected;
 
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/message`)
           .send({ message: 'Say exactly: hydration test' })
           .expect(202);
@@ -377,7 +378,7 @@ describe('Session Controllers — Integration', () => {
         }, 60_000);
         sse.close();
 
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/stop`)
           .expect(200);
 
@@ -388,7 +389,7 @@ describe('Session Controllers — Integration', () => {
 
         try {
           // Verify session appears in list
-          const listRes = await request(app2.getHttpServer())
+          const listRes = await request(server(app2))
             .get('/api/sessions')
             .expect(200);
 
@@ -436,7 +437,7 @@ describe('Session Controllers — Integration', () => {
   // -------------------------------------------------------------------------
   describe('CLI unavailable', () => {
     it('returns 400 when creating session with unavailable CLI', async () => {
-      await request(app.getHttpServer())
+      await request(server(app))
         .post('/api/sessions')
         .send({ cliType: 'nonexistent', workingDirectory: '/tmp' })
         .expect(400);
@@ -448,21 +449,18 @@ describe('Session Controllers — Integration', () => {
   // -------------------------------------------------------------------------
   describe('validation errors', () => {
     it('POST /api/sessions with empty body returns 400', async () => {
-      await request(app.getHttpServer())
-        .post('/api/sessions')
-        .send({})
-        .expect(400);
+      await request(server(app)).post('/api/sessions').send({}).expect(400);
     });
 
     it('POST /api/sessions with invalid cliType returns 400', async () => {
-      await request(app.getHttpServer())
+      await request(server(app))
         .post('/api/sessions')
         .send({ cliType: 'invalid', workingDirectory: '/tmp' })
         .expect(400);
     });
 
     it('POST /api/sessions/:id/message with empty body returns 400', async () => {
-      const createRes = await request(app.getHttpServer())
+      const createRes = await request(server(app))
         .post('/api/sessions')
         .send({
           cliType: Object.values(CliType)[0],
@@ -470,7 +468,7 @@ describe('Session Controllers — Integration', () => {
         })
         .expect(201);
 
-      await request(app.getHttpServer())
+      await request(server(app))
         .post(`/api/sessions/${createRes.body.id}/message`)
         .send({})
         .expect(400);
@@ -482,20 +480,20 @@ describe('Session Controllers — Integration', () => {
   // -------------------------------------------------------------------------
   describe('unknown session errors', () => {
     it('POST /api/sessions/:id/message returns 404 for unknown session', async () => {
-      await request(app.getHttpServer())
+      await request(server(app))
         .post('/api/sessions/nonexistent/message')
         .send({ message: 'hello' })
         .expect(404);
     });
 
     it('POST /api/sessions/:id/stop returns 404 for unknown session', async () => {
-      await request(app.getHttpServer())
+      await request(server(app))
         .post('/api/sessions/nonexistent/stop')
         .expect(404);
     });
 
     it('GET /api/sessions/:id/stream returns 404 for unknown session', async () => {
-      await request(app.getHttpServer())
+      await request(server(app))
         .get('/api/sessions/nonexistent/stream')
         .expect(404);
     });
@@ -515,7 +513,7 @@ describe('Session Controllers — Integration', () => {
       async () => {
         const manager = app.get(SessionsService);
 
-        const createRes = await request(app.getHttpServer())
+        const createRes = await request(server(app))
           .post('/api/sessions')
           .send({
             cliType: config.cliType,
@@ -526,13 +524,13 @@ describe('Session Controllers — Integration', () => {
         const sessionId: string = createRes.body.id;
 
         // Send first message to start running
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/message`)
           .send({ message: 'Count from 1 to 100 slowly' })
           .expect(202);
 
         // Immediately send another — should be rejected
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/message`)
           .send({ message: 'another message' })
           .expect(400)
@@ -543,7 +541,7 @@ describe('Session Controllers — Integration', () => {
         // Wait for first turn to finish, then cleanup
         await waitForStatus(manager, sessionId, ['idle', 'error'], 60_000);
 
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/stop`)
           .expect(200);
       },
@@ -582,7 +580,7 @@ describe('Session Controllers — Integration', () => {
         const app2 = await createTestAppWithDataDir(dataDir);
 
         try {
-          const listRes = await request(app2.getHttpServer())
+          const listRes = await request(server(app2))
             .get('/api/sessions')
             .expect(200);
 
@@ -622,7 +620,7 @@ describe('Session Controllers — Integration', () => {
         const app2 = await createTestAppWithDataDir(dataDir);
 
         try {
-          const listRes = await request(app2.getHttpServer())
+          const listRes = await request(server(app2))
             .get('/api/sessions')
             .expect(200);
 
@@ -641,7 +639,7 @@ describe('Session Controllers — Integration', () => {
     it(
       'metadata-only session (never messaged) has no SSE history',
       async () => {
-        const createRes = await request(app.getHttpServer())
+        const createRes = await request(server(app))
           .post('/api/sessions')
           .send({
             cliType: Object.values(CliType)[0],
@@ -689,7 +687,7 @@ describe('Session Controllers — Integration', () => {
       'hydrated session can accept new messages (resume works)',
       async () => {
         // Create session, run first turn to idle (gives us a cliId)
-        const createRes = await request(app.getHttpServer())
+        const createRes = await request(server(app))
           .post('/api/sessions')
           .send({
             cliType: config.cliType,
@@ -704,7 +702,7 @@ describe('Session Controllers — Integration', () => {
         );
         await sse1.connected;
 
-        await request(app.getHttpServer())
+        await request(server(app))
           .post(`/api/sessions/${sessionId}/message`)
           .send({ message: 'Say exactly: before restart' })
           .expect(202);
@@ -728,7 +726,7 @@ describe('Session Controllers — Integration', () => {
 
         try {
           // Verify session hydrated as idle with cliId
-          const listRes = await request(app2.getHttpServer())
+          const listRes = await request(server(app2))
             .get('/api/sessions')
             .expect(200);
 
@@ -753,7 +751,7 @@ describe('Session Controllers — Integration', () => {
           );
 
           // Send follow-up — triggers --resume with hydrated cliId
-          await request(app2.getHttpServer())
+          await request(server(app2))
             .post(`/api/sessions/${sessionId}/message`)
             .send({ message: 'Say exactly: after restart' })
             .expect(202);

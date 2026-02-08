@@ -159,14 +159,19 @@ describe('Chat Services — Integration', () => {
         const allSessions = manager.listSessions();
         expect(allSessions.find((s) => s.id === session.id)).toBeDefined();
 
-        const finalMeta = JSON.parse(readFileSync(metaPath, 'utf-8'));
+        const finalMeta = JSON.parse(readFileSync(metaPath, 'utf-8')) as Record<
+          string,
+          string
+        >;
         expect(finalMeta.status).toBe('completed');
         expect(finalMeta.cliId).toBe(afterTurn1.cliId);
         expect(finalMeta.lastActivityAt).toBeDefined();
         expect(
           new Date(finalMeta.lastActivityAt).getTime(),
         ).toBeGreaterThanOrEqual(
-          new Date(creationMeta.lastActivityAt).getTime(),
+          new Date(
+            (creationMeta as Record<string, string>).lastActivityAt,
+          ).getTime(),
         );
       },
       TIMEOUT,

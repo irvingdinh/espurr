@@ -272,3 +272,8 @@ export function connectSse(url: string): {
 export function getTestDataDir(): string {
   return env.DATA_DIR;
 }
+
+/** Returns the HTTP server instance, typed for supertest. */
+export function server(app: NestApplication): http.Server {
+  return app.getHttpServer() as http.Server;
+}

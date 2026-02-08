@@ -5,7 +5,12 @@ import { join } from 'node:path';
 import { NestApplication } from '@nestjs/core';
 import request from 'supertest';
 
-import { createTestApp, destroyTestApp, getTestDataDir } from '../../utils';
+import {
+  createTestApp,
+  destroyTestApp,
+  getTestDataDir,
+  server,
+} from '../../utils';
 
 describe('Browse Controller — Integration', () => {
   let app: NestApplication;
@@ -30,7 +35,7 @@ describe('Browse Controller — Integration', () => {
   });
 
   it('returns home directory contents when no path provided', async () => {
-    const res = await request(app.getHttpServer())
+    const res = await request(server(app))
       .get('/api/filesystem/browse')
       .expect(200);
 
@@ -44,7 +49,7 @@ describe('Browse Controller — Integration', () => {
   });
 
   it('returns all entries (files and directories) by default', async () => {
-    const res = await request(app.getHttpServer())
+    const res = await request(server(app))
       .get('/api/filesystem/browse')
       .query({ path: fixtureDir })
       .expect(200);
@@ -63,7 +68,7 @@ describe('Browse Controller — Integration', () => {
   });
 
   it('filters by type=directory', async () => {
-    const res = await request(app.getHttpServer())
+    const res = await request(server(app))
       .get('/api/filesystem/browse')
       .query({ path: fixtureDir, type: 'directory' })
       .expect(200);
@@ -79,7 +84,7 @@ describe('Browse Controller — Integration', () => {
   });
 
   it('filters by type=file', async () => {
-    const res = await request(app.getHttpServer())
+    const res = await request(server(app))
       .get('/api/filesystem/browse')
       .query({ path: fixtureDir, type: 'file' })
       .expect(200);
@@ -95,7 +100,7 @@ describe('Browse Controller — Integration', () => {
   });
 
   it('includes hidden entries', async () => {
-    const res = await request(app.getHttpServer())
+    const res = await request(server(app))
       .get('/api/filesystem/browse')
       .query({ path: fixtureDir })
       .expect(200);
@@ -105,7 +110,7 @@ describe('Browse Controller — Integration', () => {
   });
 
   it('returns sorted results', async () => {
-    const res = await request(app.getHttpServer())
+    const res = await request(server(app))
       .get('/api/filesystem/browse')
       .query({ path: fixtureDir })
       .expect(200);
@@ -115,21 +120,21 @@ describe('Browse Controller — Integration', () => {
   });
 
   it('returns 400 for non-absolute path', async () => {
-    await request(app.getHttpServer())
+    await request(server(app))
       .get('/api/filesystem/browse')
       .query({ path: 'relative/path' })
       .expect(400);
   });
 
   it('returns 404 for non-existent path', async () => {
-    await request(app.getHttpServer())
+    await request(server(app))
       .get('/api/filesystem/browse')
       .query({ path: '/nonexistent/path/that/does/not/exist' })
       .expect(404);
   });
 
   it('returns 400 for invalid type', async () => {
-    await request(app.getHttpServer())
+    await request(server(app))
       .get('/api/filesystem/browse')
       .query({ path: fixtureDir, type: 'invalid' })
       .expect(400);
@@ -139,7 +144,7 @@ describe('Browse Controller — Integration', () => {
     const emptyDir = join(getTestDataDir(), 'browse-empty');
     mkdirSync(emptyDir, { recursive: true });
 
-    const res = await request(app.getHttpServer())
+    const res = await request(server(app))
       .get('/api/filesystem/browse')
       .query({ path: emptyDir })
       .expect(200);
