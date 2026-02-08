@@ -1,5 +1,7 @@
 import { execSync } from 'node:child_process';
+import http from 'node:http';
 
+import { ValidationPipe } from '@nestjs/common';
 import { NestApplication, NestFactory } from '@nestjs/core';
 import { mkdtempSync, rmSync } from 'fs';
 import { createServer } from 'net';
@@ -24,7 +26,27 @@ export async function createTestApp(): Promise<NestApplication> {
   const app: NestApplication = await NestFactory.create(AppModule, {
     logger: ['error'],
   });
+  app.useGlobalPipes(new ValidationPipe({ transform: true }));
   await app.listen(env.PORT);
+
+  return app;
+}
+
+/**
+ * Create a fresh test app that reuses the existing data directory.
+ * Useful for testing boot-time hydration after restart.
+ */
+export async function createTestAppWithDataDir(
+  dataDir: string,
+): Promise<NestApplication> {
+  const port = await ensurePort();
+  process.env.ESPURR_DATA_DIR = dataDir;
+
+  const app: NestApplication = await NestFactory.create(AppModule, {
+    logger: ['error'],
+  });
+  app.useGlobalPipes(new ValidationPipe({ transform: true }));
+  await app.listen(port);
 
   return app;
 }
@@ -154,4 +176,99 @@ export function isCliAvailable(bin: string): boolean {
   } catch {
     return false;
   }
+}
+
+// ---------------------------------------------------------------------------
+// SSE helpers
+// ---------------------------------------------------------------------------
+
+export interface SseEvent {
+  event: string;
+  data: string;
+}
+
+/**
+ * Connects to an SSE endpoint and collects events. Returns a handle
+ * with the collected events array, a `waitForEvent` method, and a
+ * `close` method to disconnect.
+ */
+export function connectSse(url: string): {
+  events: SseEvent[];
+  connected: Promise<void>;
+  waitForEvent: (
+    predicate: (e: SseEvent) => boolean,
+    timeoutMs: number,
+  ) => Promise<SseEvent>;
+  close: () => void;
+} {
+  const events: SseEvent[] = [];
+  let buffer = '';
+  let resolveConnected: () => void;
+  const connected = new Promise<void>((r) => {
+    resolveConnected = r;
+  });
+
+  const req = http.get(url, (res) => {
+    resolveConnected();
+    res.setEncoding('utf-8');
+    res.on('data', (chunk: string) => {
+      buffer += chunk;
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop()!;
+
+      for (const part of parts) {
+        const lines = part.split('\n');
+        let event = 'message';
+        let data = '';
+        for (const line of lines) {
+          if (line.startsWith('event: ')) event = line.slice(7);
+          else if (line.startsWith('data: ')) data = line.slice(6);
+        }
+        events.push({ event, data });
+      }
+    });
+  });
+
+  const waitForEvent = (
+    predicate: (e: SseEvent) => boolean,
+    timeoutMs: number,
+  ): Promise<SseEvent> => {
+    return new Promise((resolve, reject) => {
+      const existing = events.find(predicate);
+      if (existing) {
+        resolve(existing);
+        return;
+      }
+
+      const intervalId = setInterval(() => {
+        const match = events.find(predicate);
+        if (match) {
+          clearInterval(intervalId);
+          clearTimeout(timerId);
+          resolve(match);
+        }
+      }, 100);
+
+      const timerId = setTimeout(() => {
+        clearInterval(intervalId);
+        reject(
+          new Error(
+            `waitForEvent timed out after ${timeoutMs}ms. ` +
+              `Collected ${events.length} event(s)`,
+          ),
+        );
+      }, timeoutMs);
+    });
+  };
+
+  const close = () => {
+    req.destroy();
+  };
+
+  return { events, connected, waitForEvent, close };
+}
+
+/** Returns the current ESPURR_DATA_DIR used by the test environment. */
+export function getTestDataDir(): string {
+  return env.DATA_DIR;
 }
