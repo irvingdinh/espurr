@@ -36,6 +36,9 @@ export class SessionsService {
     if (!cli) {
       throw new BadRequestException(`Unsupported CLI type: ${cliType}`);
     }
+    if (!this.cliRegistryService.isAvailable(cliType)) {
+      throw new BadRequestException(`CLI not available: ${cliType}`);
+    }
 
     const entry: SessionEntry = {
       id,

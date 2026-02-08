@@ -208,23 +208,89 @@ sleep 15 && cat /tmp/global_sse_out.txt && kill $GLOBAL_SSE_PID
 
 ## Step 8: CLI availability detection
 
-### 8.1 List available CLIs
+### Case A: Happy path in normal environment (all CLIs available)
+
+Assumption for this case: your normal shell `PATH` includes both `claude` and `codex`.
 
 ```bash
-curl -s -w "\n%{http_code}" http://localhost:16770/api/clis
+# 1. Start API normally (port 16770)
+cd api
+pnpm run start
 ```
 
-**Expected:** `200` — `[{"type":"claude","available":true},{"type":"codex","available":...}]`
-
-### 8.2 Create session with unavailable CLI
+In another terminal:
 
 ```bash
-curl -s -w "\n%{http_code}" -X POST http://localhost:16770/api/sessions \
+# 2. Verify both binaries exist on PATH
+which claude
+which codex
+
+# 3. Check detection endpoint
+curl -s -w "\n%{http_code}\n" http://localhost:16770/api/clis
+```
+
+**Expected:**
+- HTTP `200`
+- Response includes both CLI entries
+- Both entries have `available: true`
+- Both entries have non-empty `version` strings (from `<bin> --version`)
+
+Example:
+`[{"type":"claude","available":true,"version":"2.x.x ..."},{"type":"codex","available":true,"version":"codex-cli x.y.z"}]`
+
+```bash
+# 4. Verify create session succeeds for each available CLI
+curl -s -w "\n%{http_code}\n" -X POST http://localhost:16770/api/sessions \
   -H 'Content-Type: application/json' \
-  -d '{"cliType":"gemini","workingDirectory":"/tmp"}'
+  -d '{"cliType":"claude","workingDirectory":"/tmp"}'
+
+curl -s -w "\n%{http_code}\n" -X POST http://localhost:16770/api/sessions \
+  -H 'Content-Type: application/json' \
+  -d '{"cliType":"codex","workingDirectory":"/tmp"}'
 ```
 
-**Expected:** `400` — CLI not available
+**Expected:** both return `201` with body `{"id":"..."}`.
+
+### Case B: Forced unavailable CLIs using modified PATH (second server)
+
+Keep the normal server running on `:16770`. Start a second API instance with a restricted `PATH` on `:16771`.
+
+```bash
+# 1. Start second server with PATH that excludes claude/codex
+#    and use a different port to avoid conflicts
+#    (use local nest binary directly so pnpm does not need to be on PATH)
+cd api
+HOST=127.0.0.1 \
+PORT=16771 \
+PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+./node_modules/.bin/nest start
+```
+
+In another terminal:
+
+```bash
+# 2. Verify unavailable detection on second server
+curl -s -w "\n%{http_code}\n" http://localhost:16771/api/clis
+```
+
+**Expected:**
+- HTTP `200`
+- Both CLIs return `available: false`
+- Both versions are `null`
+
+Example:
+`[{"type":"claude","available":false,"version":null},{"type":"codex","available":false,"version":null}]`
+
+```bash
+# 3. Verify session creation is rejected when CLI is unavailable
+curl -s -w "\n%{http_code}\n" -X POST http://localhost:16771/api/sessions \
+  -H 'Content-Type: application/json' \
+  -d '{"cliType":"claude","workingDirectory":"/tmp"}'
+```
+
+**Expected:**
+- HTTP `400`
+- Body contains `"CLI not available: claude"` (same behavior for `codex`)
 
 ---
 

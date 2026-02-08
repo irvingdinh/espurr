@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { DirectoryService } from '../../../core/services';
 import type { CliSpawnOptions } from '../../types/cli.type';
 import { CliType } from '../../types/cli.type';
 import { CliService } from './cli.service';
@@ -16,6 +17,11 @@ import { CliService } from './cli.service';
 @Injectable()
 export class CodexService extends CliService {
   readonly type = CliType.Codex;
+  readonly bin = 'codex';
+
+  constructor(private readonly directoryService: DirectoryService) {
+    super();
+  }
 
   extractId(line: Record<string, unknown>): string | null {
     if (line.type === 'thread.started') {
@@ -49,6 +55,18 @@ export class CodexService extends CliService {
 
     args.push(options.message);
 
-    return { bin: 'codex', args };
+    return { bin: this.bin, args };
+  }
+
+  async version(cwd?: string): Promise<string | null> {
+    const result = await this.exec({
+      bin: this.bin,
+      args: ['--version'],
+      cwd: cwd ?? this.directoryService.tempDir(),
+    });
+
+    if (result.exitCode !== 0) return null;
+    const version = result.stdout.split('\n')[0]?.trim() ?? '';
+    return version === '' ? null : version;
   }
 }

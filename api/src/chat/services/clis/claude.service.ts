@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { DirectoryService } from '../../../core/services';
 import type { CliSpawnOptions } from '../../types/cli.type';
 import { CliType } from '../../types/cli.type';
 import { CliService } from './cli.service';
@@ -16,6 +17,11 @@ import { CliService } from './cli.service';
 @Injectable()
 export class ClaudeService extends CliService {
   readonly type = CliType.Claude;
+  readonly bin = 'claude';
+
+  constructor(private readonly directoryService: DirectoryService) {
+    super();
+  }
 
   extractId(line: Record<string, unknown>): string | null {
     if (line.type === 'system' && line.subtype === 'init') {
@@ -40,7 +46,19 @@ export class ClaudeService extends CliService {
       args.push('--resume', options.resume);
     }
 
-    return { bin: 'claude', args };
+    return { bin: this.bin, args };
+  }
+
+  async version(cwd?: string): Promise<string | null> {
+    const result = await this.exec({
+      bin: this.bin,
+      args: ['--version'],
+      cwd: cwd ?? this.directoryService.tempDir(),
+    });
+
+    if (result.exitCode !== 0) return null;
+    const version = result.stdout.split('\n')[0]?.trim() ?? '';
+    return version === '' ? null : version;
   }
 
   override spawn(options: CliSpawnOptions) {

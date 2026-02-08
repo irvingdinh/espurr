@@ -14,15 +14,19 @@ export class DirectoryService {
     this.config = this.configService.get<AppConfig>('root')!;
   }
 
-  /** Ensures the data directory exists. Returns `~/.espurr/`. */
-  ensureDataDir(): string {
-    mkdirSync(this.config.dir.data, { recursive: true });
-    return this.config.dir.data;
+  /** Returns the data directory, joining any additional path segments. */
+  dataDir(...segments: string[]): string {
+    return join(this.config.dir.data, ...segments);
+  }
+
+  /** Returns the process-scoped temp directory, joining any additional path segments. */
+  tempDir(...segments: string[]): string {
+    return join(this.config.dir.temp, ...segments);
   }
 
   /** Ensures the session directory exists. Returns `~/.espurr/sessions/<id>/`. */
   ensureSessionDir(id: string): string {
-    const dirPath = join(this.ensureDataDir(), 'sessions', id);
+    const dirPath = this.dataDir('sessions', id);
     mkdirSync(dirPath, { recursive: true });
     return dirPath;
   }
