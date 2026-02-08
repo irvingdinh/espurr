@@ -2,6 +2,12 @@
 
 This document describes the implementation patterns and conventions used in the API codebase. Follow these patterns when adding new code.
 
+## Testing
+
+- **Unit tests:** `pnpm run test` (runs tests in `src/`)
+- **Integration tests:** `pnpm run test:e2e` (runs tests in `test/`). Always use this command to run integration tests — it invokes real CLI processes and may take several minutes. Cost and duration are acceptable.
+- When verifying changes, always run `pnpm run test:e2e` to ensure nothing is broken.
+
 ## Module Structure
 
 Each feature lives in its own NestJS module under `src/`. Module directories use **singular** names (e.g., `src/chat/`, `src/event/`), while subfolders within a module use **plural** names (e.g., `controllers/`, `services/`, `processors/`). Current modules:
