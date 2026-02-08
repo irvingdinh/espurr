@@ -7,4 +7,4 @@ import { controllers } from './controllers';
   imports: [CoreModule],
   controllers: [...controllers],
 })
-export class EventsModule {}
+export class EventModule {}

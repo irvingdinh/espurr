@@ -4,11 +4,11 @@ This document describes the implementation patterns and conventions used in the 
 
 ## Module Structure
 
-Each feature lives in its own NestJS module under `src/`. Current modules:
+Each feature lives in its own NestJS module under `src/`. Module directories use **singular** names (e.g., `src/chat/`, `src/event/`), while subfolders within a module use **plural** names (e.g., `controllers/`, `services/`, `processors/`). Current modules:
 
 - `CoreModule` — shared infrastructure (config, event emitter, directory service)
 - `ChatModule` — session management, CLI orchestration, per-session SSE
-- `EventsModule` — global SSE stream
+- `EventModule` — global SSE stream
 
 Modules import barrel arrays and spread them into `@Module()` metadata:
 

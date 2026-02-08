@@ -4,13 +4,13 @@ import { join } from 'path';
 
 import { ChatModule } from './chat/chat.module';
 import { CoreModule } from './core/core.module';
-import { EventsModule } from './events/events.module';
+import { EventModule } from './event/event.module';
 
 @Module({
   imports: [
     ChatModule,
     CoreModule,
-    EventsModule,
+    EventModule,
     ServeStaticModule.forRoot({
       rootPath: join(__dirname, 'public'),
       exclude: ['/api{/*path}'],
