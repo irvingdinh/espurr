@@ -3,16 +3,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { nanoid } from 'nanoid';
 
-import { SessionEvents } from '../../events/constants';
-import { SessionStdinEvent } from '../../events/payloads';
 import type { CliType } from '../../types/cli.type';
 import type { Session, SessionEntry } from '../../types/session.type';
 import { SessionStatus } from '../../types/session.type';
 import { CliRegistryService } from '../clis/cli-registry.service';
 import { SessionService } from './session.service';
+import { SessionEmitterService } from './session-emitter.service';
 
 /**
  * Manages the collection of sessions. Owns the in-memory session
@@ -25,7 +23,7 @@ export class SessionsService {
   constructor(
     private readonly sessionService: SessionService,
     private readonly cliRegistryService: CliRegistryService,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly sessionEmitter: SessionEmitterService,
   ) {}
 
   /**
@@ -76,10 +74,8 @@ export class SessionsService {
     const cli = this.cliRegistryService.getByType(entry.cliType)!;
     entry.status = SessionStatus.Running;
 
-    this.eventEmitter.emit(
-      SessionEvents.STDIN,
-      new SessionStdinEvent(id, message),
-    );
+    this.sessionEmitter.emitStatusUpdated(id, SessionStatus.Running);
+    this.sessionEmitter.emitStdin(id, message);
 
     if (!entry.cliId) {
       entry.firstMessage = message;

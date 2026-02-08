@@ -1,19 +1,15 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { Injectable, Logger } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { DirectoryService } from '../../../core/services';
 import { SessionEvents } from '../../events/constants';
-import {
-  SessionStatusUpdatedEvent,
-  SessionStdoutEvent,
-} from '../../events/payloads';
 import type { CliProcess } from '../../types/cli.type';
 import type { Session, SessionEntry } from '../../types/session.type';
 import { SessionStatus } from '../../types/session.type';
 import { readLines } from '../../utils/cli.util';
 import type { CliService } from '../clis/cli.service';
+import { SessionEmitterService } from './session-emitter.service';
 
 /**
  * Manages a single session's process lifecycle: spawning, messaging,
@@ -25,7 +21,7 @@ export class SessionService {
 
   constructor(
     private readonly directoryService: DirectoryService,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly sessionEmitter: SessionEmitterService,
   ) {}
 
   /**
@@ -98,10 +94,7 @@ export class SessionService {
     entry.status = SessionStatus.Completed;
     entry.process = null;
     this.writeSessionMeta(entry);
-    this.eventEmitter.emit(
-      SessionEvents.STATUS_UPDATED,
-      new SessionStatusUpdatedEvent(entry.id, SessionStatus.Completed),
-    );
+    this.sessionEmitter.emitStatusUpdated(entry.id, SessionStatus.Completed);
   }
 
   /** Strip the internal process ref and return a plain Session. */
@@ -155,10 +148,7 @@ export class SessionService {
   /** Emit each stdout line as a session.stdout event. */
   private emitOutput(sessionId: string, proc: CliProcess): void {
     readLines(proc.child, (line) => {
-      this.eventEmitter.emit(
-        SessionEvents.STDOUT,
-        new SessionStdoutEvent(sessionId, line),
-      );
+      this.sessionEmitter.emitStdout(sessionId, line);
     });
   }
 
@@ -213,13 +203,10 @@ export class SessionService {
         code === 0 || code === null ? SessionStatus.Idle : SessionStatus.Error;
       entry.process = null;
       this.writeSessionMeta(entry);
-      this.eventEmitter.emit(
-        SessionEvents.STATUS_UPDATED,
-        new SessionStatusUpdatedEvent(
-          entry.id,
-          entry.status,
-          code ?? undefined,
-        ),
+      this.sessionEmitter.emitStatusUpdated(
+        entry.id,
+        entry.status,
+        code ?? undefined,
       );
     });
   }

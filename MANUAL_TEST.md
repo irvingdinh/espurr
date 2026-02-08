@@ -181,31 +181,28 @@ Repeat tests 6.1 and 6.2 using `"cliType":"codex"` instead of `"claude"`.
 ### 7.1 Global events during session lifecycle
 
 ```bash
-# Terminal 1: connect global SSE
-curl -N http://localhost:16770/api/events
-
-# Terminal 2: create + message
-curl -s -X POST http://localhost:16770/api/sessions \
+# 1. Create session
+SESSION_ID=$(curl -s -X POST http://localhost:16770/api/sessions \
   -H 'Content-Type: application/json' \
-  -d '{"cliType":"claude","workingDirectory":"/tmp"}'
-# note the id
+  -d '{"cliType":"claude","workingDirectory":"/tmp"}' | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
 
-curl -s -X POST http://localhost:16770/api/sessions/<id>/message \
+# 2. Connect global SSE in background
+curl -s -N http://localhost:16770/api/events > /tmp/global_sse_out.txt &
+GLOBAL_SSE_PID=$!
+sleep 1
+
+# 3. Send message (spawns CLI, triggers status changes)
+curl -s -X POST http://localhost:16770/api/sessions/$SESSION_ID/message \
   -H 'Content-Type: application/json' \
-  -d '{"message":"say hello"}'
+  -d '{"message":"Respond with only the text: hello world. Nothing else."}'
+
+# 4. Wait for CLI to finish, then inspect
+sleep 15 && cat /tmp/global_sse_out.txt && kill $GLOBAL_SSE_PID
 ```
 
-**Expected (Terminal 1):**
-```
-event: session_status
-data: {"sessionId":"...","status":"running"}
-
-event: session_activity
-data: {"sessionId":"..."}
-
-event: session_status
-data: {"sessionId":"...","status":"idle"}
-```
+**Expected:** SSE output contains:
+- `event: session.status_updated` with `{"sessionId":"...","status":"running"}`
+- `event: session.status_updated` with `{"sessionId":"...","status":"idle","exitCode":0}`
 
 ---
 

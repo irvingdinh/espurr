@@ -52,6 +52,7 @@ Espurr is a web-based, mobile-friendly chat interface for AI CLI tools. It auto-
 - NestJS 11 on Express, TypeScript (ES2023 target, nodenext modules).
 - Decorator-based modules/controllers/services with dependency injection.
 - Manages CLI child processes and communicates with the UI over WebSocket. Port 16770.
+- **See [`api/CLAUDE.md`](api/CLAUDE.md) for implementation patterns and conventions.**
 
 ### UI (`/ui`)
 
